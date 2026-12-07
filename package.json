@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "description": "MCP proxy that replaces hundreds of always-on tool schemas with a tiny index of curated groups, fetched only when the agent needs them.",
   "bin": {
-    "tcc": "bin/tcc.js",
-    "tool-call-compactor": "bin/tcc.js"
+    "tcc": "dist/entry.js",
+    "tool-call-compactor": "dist/entry.js"
   },
   "engines": {
     "node": ">=18"
@@ -15,8 +15,8 @@
     "prepare": "npm run build",
     "pretest": "npm run build",
     "test": "node --test test/*.test.mjs",
-    "serve": "node bin/tcc.js serve",
-    "report": "node bin/tcc.js report"
+    "serve": "node dist/entry.js serve",
+    "report": "node dist/entry.js report"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0"
