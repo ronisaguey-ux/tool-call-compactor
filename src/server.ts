@@ -130,7 +130,7 @@ const CORE_TOOLS: McpToolSchema[] = [
   },
   {
     name: "fetch_group",
-    description: "Fetch every tool schema in a group. Prefer see_tools_<group> when it exists.",
+    description: "Fetch every tool schema in a group. This is how a batch's schemas are read; call it only when you are about to run one of them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -166,50 +166,21 @@ const CORE_TOOLS: McpToolSchema[] = [
 function instructionsFor(policy: PersistPolicy, { batches = 0, tools = 0, servers = 0 }: { batches?: number; tools?: number; servers?: number } = {}): string {
   const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
   const lines = [
-    "TOOL ACCESS — HOW THIS WORKSPACE IS WIRED",
-    "",
-    `Your tool list is compacted. It carries ${plural(batches, "batch", "batches")}, not the ` +
-      `${plural(tools, "tool", "tools")} across ${plural(servers, "server", "servers")} that they stand for. ` +
-      "Every one of those tools still runs. None of them are in your tool list. You reach them through this server.",
-    "",
-    "FINDING A TOOL — in this order:",
-    "1. list_groups — the index. Each batch shows its title, its description, and the names of the tools " +
-      "inside it. Call it first whenever you are unsure where something lives.",
-    `2. search_tools {query} — matches all ${tools} hidden tools by name, description and server. Call it the ` +
-      "moment the index does not obviously cover what you need, and always before you report to the user that " +
-      "a tool does not exist. A miss here is the only evidence that something is genuinely absent.",
-    "3. see_tools_<batch> — the full JSON schemas for one batch. Call it when you are about to use one of its " +
-      "tools, and not before.",
-    "",
-    "RUNNING A TOOL: call_tool {server, tool, arguments}, with arguments built from the schema " +
-      "see_tools_<batch> returned. Do not guess parameter names — the schema is one call away.",
-    "",
-    "DO NOT:",
-    "• fetch a batch to browse it. A fetch returns every schema in the batch and stays in your history for the " +
-      "rest of the session. It is the most expensive call you can make here.",
-    "• guess a tool name and call it. One search_tools costs a line; one wrong call_tool costs a turn.",
-    "• read a missing entry as a missing tool. Everything the user configured is reachable through the index.",
-    "• pre-fetch batches \"to be safe\" before starting. Open the one batch the task actually needs.",
-    "",
-    "MAINTAINING THE INDEX: if a batch's description does not match what you find inside it, call " +
-      `describe_group and rewrite it — the wording you leave is what you read next session. ` +
-      `${WORDS_RECOMMENDED[0]}–${WORDS_RECOMMENDED[1]} words measures best; there is no hard limit.`,
-    "",
+    `TOOLS: this server advertises ${plural(batches, "batch", "batches")} instead of ${plural(tools, "tool", "tools")} ` +
+      `across ${plural(servers, "server", "servers")}. All ${tools} run.`,
+    "- list_groups: the index. - search_tools {query}: find a hidden tool. " +
+      "- fetch_group {group}: that group's schemas. - call_tool {server, tool, arguments}: run one.",
+    "Fetch a group only when you are about to use its tools, then build arguments from the schema. " +
+      "Never guess a tool name or a parameter, and never report a tool missing before search_tools.",
   ]
   if (policy.mode === "agent") {
-    lines.push(
-      "PERSISTENCE: fetched schemas stay out of your tool list unless you ask for them. Call persist_group " +
-        "{group, persist: true} for a batch you will keep using this session — its tools then register, and " +
-        "later calls skip the fetch.",
-    )
+    lines.push("persist_group {group, persist: true} keeps a group's tools in the tool list for this session.")
   } else if (policy.mode === "auto") {
     lines.push(
-      "PERSISTENCE: a fetched batch joins your tool list for the rest of the session" +
+      "A fetched group joins the tool list for this session" +
         (policy.budget ? ` while it stays under ${policy.budget} tokens` : "") +
-        "; larger batches stay fetch-only and go through call_tool.",
+        "; larger ones stay fetch-only and go through call_tool.",
     )
-  } else {
-    lines.push("PERSISTENCE: fetched schemas never enter your tool list. Fetch, then call_tool.")
   }
   return lines.join("\n")
 }
@@ -401,6 +372,11 @@ export class Compactor {
   }
 
   groupToolList(): McpToolSchema[] {
+    // One entry per batch is ~900 bytes of schema, and with 62 batches that is
+    // most of the request prefix. Off by default: `fetch_group {group}` reaches
+    // any batch by name, and `list_groups` is the index. Set options.batchTools
+    // to true to advertise them again.
+    if (!this.options.batchTools) return []
     const out: McpToolSchema[] = []
     for (const [id, group] of Object.entries(this.groups)) {
       if (this.registered.has(id)) continue // already live as real tools; a fetch tool would be dead weight
