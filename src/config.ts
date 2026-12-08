@@ -95,6 +95,7 @@ export function defaultConfig(): DefaultConfig {
       persistBudget: 0,
       compress: true,
       maxText: 10_000,
+      batchTools: false,
       control: { enabled: true, host: "127.0.0.1", port: 4750, token: null },
     },
   }

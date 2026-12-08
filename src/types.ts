@@ -176,6 +176,10 @@ export interface CompactorOptions {
   compress?: boolean
   maxText?: number
   control?: ControlOptions
+  /** Advertise one `see_tools_<batch>` tool per batch. Off by default: those
+   *  entries are ~55 KB of schema on every request, and `fetch_group` already
+   *  reaches any batch by name. */
+  batchTools?: boolean
 }
 
 export interface ResolvedControl {
@@ -197,6 +201,7 @@ export interface ResolvedOptions {
   persistBudget?: number
   dynamic?: boolean | string
   dynamicBudget?: number
+  batchTools: boolean
   control: ResolvedControl
 }
 
