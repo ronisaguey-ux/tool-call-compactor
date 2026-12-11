@@ -93,7 +93,11 @@ function makePool(extra = {}) {
 async function connect({ config = {}, groups, pool, capabilities, catalog } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "tcc-test-"))
   const cfg = { ...defaultConfig(), ...config, dir, file: path.join(dir, "tcc.config.json") }
-  cfg.options = { ...defaultConfig().options, ...(config.options || {}), control: { enabled: false } }
+  // This suite is written against the advertised index: one tiny `see_tools_<batch>` per
+  // batch. Production turns that off (tcc.config.json sets options.batchTools=false and the
+  // agent reaches batches through fetch_group), so the default is opted in here and the
+  // off-switch gets its own test at the bottom of this file.
+  cfg.options = { ...defaultConfig().options, batchTools: true, ...(config.options || {}), control: { enabled: false } }
   const used = catalog || CATALOG
   const compactor = new Compactor({
     config: cfg,
@@ -128,6 +132,15 @@ test("the advertised index is a handful of tiny tools, not the real schemas", as
     .join("")
   const advertised = JSON.stringify(tools)
   assert.ok(advertised.length < hidden.length / 2, `index ${advertised.length}B should be far smaller than the ${hidden.length}B it hides`)
+})
+
+test("with batch advertisements off, fetch_group still reaches every batch", async () => {
+  const { client } = await connect({ config: { options: { batchTools: false } } })
+  const names = (await client.listTools()).tools.map((t) => t.name)
+  assert.ok(!names.some((n) => n.startsWith("see_tools_")), `no batch fetch tools expected: ${names}`)
+  assert.ok(names.includes("fetch_group"), "the index tool itself stays advertised")
+  const res = await client.callTool({ name: "fetch_group", arguments: { group: "git" } })
+  assert.match(res.content[0].text, /search_code/, "the batch is still reachable by name")
 })
 
 test("list_groups shows every batch with its title and description", async () => {
@@ -479,27 +492,28 @@ test("list_groups says which batches are already live", async () => {
 test("the session briefing tells the agent the tools are not in its tool list", async () => {
   const { client } = await connect()
   const text = client.getInstructions() || ""
-  assert.match(text, /Your tool list is compacted/)
-  assert.match(text, /2 batches, not the 21 tools across 2 servers/, "it names what it is hiding")
-  assert.match(text, /None of them are in your tool list/)
-  assert.match(text, /FINDING A TOOL/)
+  // The briefing rides in the cached prefix, so it is four sentences, not a manual: name the
+  // counts, name every tool the agent needs, and name the two mistakes that waste a round.
+  assert.match(text, /advertises 2 batches instead of 21 tools across 2 servers/, "it names what it is hiding")
+  assert.match(text, /All 21 run/, "hidden does not mean unavailable")
   assert.match(text, /list_groups/, "the index is the first step")
   assert.match(text, /search_tools/, "search is the fallback before giving up")
-  assert.match(text, /see_tools_<batch>/, "fetching is named by its advertised form")
+  assert.match(text, /fetch_group \{group\}: that group's schemas/, "fetching is spelled out")
   assert.match(text, /call_tool \{server, tool, arguments\}/)
-  assert.match(text, /DO NOT:/, "it says what not to do")
-  assert.match(text, /fetch a batch to browse it/, "the expensive mistake is called out")
-  assert.match(text, /describe_group/, "the agent is told it maintains the index")
+  assert.match(text, /Never guess a tool name or a parameter/, "the expensive mistake is called out")
+  assert.match(text, /never report a tool missing before search_tools/)
 })
 
 test("the briefing matches the persist policy it is running under", async () => {
   const agent = await connect({ config: { options: { persist: "agent" } } })
-  assert.match(agent.client.getInstructions(), /persist_group \{group, persist: true\}/)
+  assert.match(agent.client.getInstructions(), /persist_group \{group, persist: true\} keeps a group's tools in the tool list for this session/)
 
+  // Under "off" nothing is ever advertised as staying, so the briefing must not promise it.
   const off = await connect({ config: { options: { persist: "off" } } })
-  assert.match(off.client.getInstructions(), /never enter your tool list/)
+  assert.doesNotMatch(off.client.getInstructions(), /persist_group/)
 
   const auto = await connect({ config: { options: { persist: "auto", persistBudget: 2500 } } })
+  assert.match(auto.client.getInstructions(), /joins the tool list for this session/)
   assert.match(auto.client.getInstructions(), /under 2500 tokens/)
 })
 
