@@ -357,6 +357,17 @@ And the honest edge: on a harness that already defers, adding a compactor can ma
 - Tool schemas from upstreams are passed through, with oversized enums clamped so a hostile schema cannot itself blow the budget.
 - It does not execute anything the agent did not ask for, and it does not phone home. `tcc report` reads a local JSONL file.
 
+## Our stack
+
+Built inside our own agent stack and recommended alongside it:
+
+- [token-condom](https://github.com/ronisaguey-ux/token-condom) — trims tool output (JSON, logs, tables) before it reaches the model.
+- [commit-condom](https://github.com/ronisaguey-ux/commit-condom) — the pre-push gate these commits go through: file and line caps, conventional subjects, secret scan.
+- [secret-condom](https://github.com/ronisaguey-ux/secret-condom) — keeps credentials out of the tree and out of every diff.
+
+This project still runs standalone, but outside that stack you re-wire delivery, model fallback
+and the commit gate yourself.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
