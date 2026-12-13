@@ -242,7 +242,7 @@ args = ["/path/to/bin/tcc.js", "serve", "--config", "/home/you/.config/tool-call
 
 ## Configuration
 
-`~/.config/tool-call-compactor/tcc.config.json` (or `$TCC_CONFIG_DIR`):
+`~/.config/tool-call-compactor/tcc.config.json` (or `$TCC_CONFIG_DIR`). A copy with every key and its default is in `tcc.config.example.json`:
 
 ```json
 {

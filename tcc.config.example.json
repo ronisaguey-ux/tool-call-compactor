@@ -1,0 +1,18 @@
+{
+  "$schema": "https://github.com/ronisaguey-ux/tool-call-compactor",
+  "mcp": {},
+  "builtins": { "enabled": false, "tools": ["bash", "read", "write", "edit", "glob", "grep", "webfetch"] },
+  "groups": {},
+  "options": {
+    "idleMs": 300000,
+    "timeoutMs": 60000,
+    "retries": 2,
+    "cacheTtlMs": 86400000,
+    "persist": "auto",
+    "persistBudget": 0,
+    "compress": true,
+    "maxText": 10000,
+    "batchTools": false,
+    "control": { "enabled": true, "host": "127.0.0.1", "port": 4750, "token": null }
+  }
+}
